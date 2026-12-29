@@ -1,0 +1,89 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Protocol {
+  TCP
+  UDP
+  ICMP
+  OTHER
+}
+
+enum Severity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum AlertStatus {
+  OPEN
+  INVESTIGATING
+  RESOLVED
+}
+
+model NetworkEvent {
+  id              String   @id @default(uuid())
+  timestamp       DateTime
+  sourceIp        String
+  destinationIp   String
+  sourcePort      Int?
+  destinationPort Int?
+  protocol        Protocol
+  packetSize      Int
+  tcpFlags        String?
+  createdAt       DateTime @default(now())
+
+  @@index([timestamp])
+  @@index([sourceIp])
+  @@index([destinationIp])
+}
+
+model DetectionRule {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  ruleType    String   @unique
+  threshold   Int
+  timeWindow  Int
+  severity    Severity
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  alerts Alert[]
+}
+
+model Alert {
+  id            String      @id @default(uuid())
+  ruleId        String?
+  sourceIp      String
+  destinationIp String?
+  severity      Severity
+  description   String
+  status        AlertStatus @default(OPEN)
+  createdAt     DateTime    @default(now())
+  resolvedAt    DateTime?
+
+  rule DetectionRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([severity, status])
+  @@index([sourceIp])
+}
+
+model Incident {
+  id                 String    @id @default(uuid())
+  alertId            String
+  assignedTo         String?
+  investigationNotes String?
+  resolution         String?
+  status             String    @default("OPEN")
+  createdAt          DateTime  @default(now())
+  resolvedAt         DateTime?
+}
